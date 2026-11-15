@@ -5,7 +5,8 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import { z } from "zod";
 import { APIConnectionTimeoutError, BadRequestError, InternalServerError, RateLimitError } from "groq-sdk";
 import { AppError } from "../lib/errors";
-import { groqJson, groqText, retryDelayMs } from "../lib/groq";
+import { checkGroqLimits, groqJson, groqText, retryDelayMs } from "../lib/groq";
+import { clearGroqReadings, groqReadings } from "../lib/groq-limits";
 
 // A local stand-in for api.groq.com, reached through GROQ_BASE_URL.
 type Reply = (body: Record<string, unknown>, response: ServerResponse) => void | Promise<void>;
@@ -146,6 +147,41 @@ describe("Groq client", () => {
     const pending = groqText({ model: "openai/gpt-oss-120b", messages: [{ role: "user", content: "hi" }], maxTokens: 10, signal: controller.signal });
     setTimeout(() => controller.abort(), 50);
     await assert.rejects(pending, failsWith("REQUEST_CANCELLED"));
+  });
+
+  const limitHeaders = (remainingRequests: string) => ({
+    "x-ratelimit-limit-requests": "1000",
+    "x-ratelimit-remaining-requests": remainingRequests,
+    "x-ratelimit-reset-requests": "1m26.4s",
+    "x-ratelimit-limit-tokens": "8000",
+    "x-ratelimit-remaining-tokens": "7927",
+    "x-ratelimit-reset-tokens": "547ms",
+  });
+
+  it("remembers the rate limits Groq reports with each answer", async () => {
+    clearGroqReadings();
+    replies.push((_, response) => send(response, 200, completion("hello"), limitHeaders("998")));
+    await groqText({ model: "openai/gpt-oss-120b", messages: [{ role: "user", content: "hi" }], maxTokens: 10 });
+    const [reading] = groqReadings();
+    assert.equal(reading.model, "openai/gpt-oss-120b");
+    assert.deepEqual([reading.requestsPerDay?.remaining, reading.tokensPerMinute?.remaining], [998, 7927]);
+  });
+
+  it("checks the limits with a one-token request, and counts a 429 as a reading", async () => {
+    clearGroqReadings();
+    replies.push((_, response) => send(response, 200, completion("", "length"), limitHeaders("997")));
+    await checkGroqLimits();
+    assert.equal(requests.length, 1, "chat and checker share a model, so one request");
+    assert.equal(requests[0].max_completion_tokens, 1);
+    assert.equal(groqReadings()[0].requestsPerDay?.remaining, 997);
+
+    replies.push((_, response) => send(response, 429, { error: { message: "Rate limit reached" } }, { ...limitHeaders("0"), "retry-after": "60" }));
+    await checkGroqLimits();
+    assert.equal(groqReadings()[0].requestsPerDay?.remaining, 0);
+
+    replies.push((_, response) => send(response, 401, { error: { message: "Invalid API Key" } }));
+    await assert.rejects(checkGroqLimits(), failsWith("GROQ_AUTH_FAILED"));
+    clearGroqReadings();
   });
 });
 

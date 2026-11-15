@@ -43,6 +43,7 @@ The sidebar switches between five modes, one on screen at a time. Each mode keep
 - **Hugging Face import**: import rows from a dataset ID. Config, split, and columns are auto-detected; you can override them under the expandable options. Then **Check these in Batch check**.
 - **Batch check**: load a local JSON file (`examples/batch-input.json`) or the imported rows, then **Run batch check** and **Download CSV Audit Report**.
 - **History**: past conversations and checks, newest first. **Open** brings a conversation back into Chat (new questions keep adding to it) or a check back into the checker with its inputs and result; **Delete** asks once before removing it. Everything is stored as JSON files on the computer running the app, in `.data/history/` (gitignored), so it survives reloads and browser restarts.
+- **Limits**: the square seal at the foot of the rail, beside the Groq / vector database / Hugging Face list (top right on a phone). Its needle points at how many Groq requests are left today, and a small crimson square appears when something needs attention (Groq running low, a missing key, or Pinecone unreachable). Click it for the panel: live Groq readings (requests left today, tokens left this minute, and when each is full again), what's stored in Pinecone (indexes, namespaces, records), and each free plan's published limits under **Free plan limits** / **Starter plan limits**. Groq reports its limits with every answer, so the readings appear after the first chat or check; **Check Groq now** reads them with one tiny request. Pinecone's monthly usage (reads, writes, embedding tokens, storage) is only in its console. Escape or a click outside closes the panel.
 
 ## Architecture
 
@@ -57,6 +58,7 @@ The sidebar switches between five modes, one on screen at a time. Each mode keep
 | Batch processing | `lib/batch.ts`, `app/api/batch-check/route.ts` |
 | CSV audit export (client-safe) | `lib/export.ts` |
 | Shared types, config, HTTP helpers | `lib/types.ts`, `lib/config.ts`, `lib/http.ts`, `lib/errors.ts` |
+| Limits: Groq rate-limit readings, Pinecone usage, published free-plan limits | `lib/groq-limits.ts`, `lib/limits.ts`, `app/api/limits/route.ts`, `app/components/UsageLimits.tsx` |
 | History: saved conversations and checks (one JSON file each) | `lib/history.ts`, `app/api/history/route.ts`, `app/api/history/[id]/route.ts`, `app/components/SavedHistory.tsx` |
 | Dashboard (semantic HTML + one stylesheet), logo, icons | `app/page.tsx`, `app/components/Dashboard.tsx`, `app/components/*`, `app/globals.css`, `app/icon.svg` |
 
@@ -157,6 +159,10 @@ Tested datasets: `rajpurkar/squad` (gold answers, so all claims should be Suppor
 
 The dashboard saves with `PUT /api/history/<id>`, where `<id>` is a client-generated UUID (8 to 64 letters, digits, `-`, or `_`). The body is `{ "kind": "conversation", "document": UploadedDocument | null, "messages": [...] }` or `{ "kind": "check", "input": { question, context, answer, strictnessMode }, "result": CheckResult }`, up to 2 MB. The server adds the title (the first question) and timestamps, and keeps `createdAt` when an item is saved again. `GET /api/history` returns `{ entries: [...] }`, summaries newest first; `GET /api/history/<id>` returns the full item; `DELETE /api/history/<id>` returns `{ "deleted": true, "id" }`. Unknown IDs return 404 (`HISTORY_NOT_FOUND`), malformed IDs 400 (`INVALID_HISTORY_ID`).
 
+### Limits: `GET /api/limits`, `POST /api/limits`
+
+`GET` returns `{ checkedAt, publishedAsOf, groq: { configured, models, readings, published }, pinecone: { connected, index, plan, usage, error } }` and never calls Groq. Groq `readings` are the latest `x-ratelimit-*` headers from this server's own Groq calls (requests per day and tokens per minute, each with `limit`, `remaining`, and `resetsAt`); on Vercel each function instance keeps its own. With `PINECONE_API_KEY` set, `usage` counts the project's indexes and the records per namespace; a Pinecone failure is reported in `pinecone.error` rather than failing the request. `POST` first sends Groq a one-token request per configured model to get a fresh reading (a 429 still counts as one), then returns the same body.
+
 ## Configuration (`.env.local`)
 
 | Setting | Default | Purpose |
@@ -189,7 +195,7 @@ npm test
 npm run build
 ```
 
-There are 68 unit tests: checker logic and Healthcare Mode (including the literal-match gate), evidence matching, CSV export, batch concurrency and summaries, the Hugging Face importer, real PDF/DOCX parsing, chunking, History, the deployment settings (site password, vector database and History selection, the Pinecone backend, Vercel Blob), and the Groq client against a local mock server (timeouts, 429/5xx retries, error mapping). They use injected fakes or local servers and never call Groq, Hugging Face, Pinecone, or Vercel.
+There are 83 unit tests: checker logic and Healthcare Mode (including the literal-match gate), evidence matching, CSV export, batch concurrency and summaries, the Hugging Face importer, real PDF/DOCX parsing, chunking, History, the deployment settings (site password, vector database and History selection, the Pinecone backend, Vercel Blob), Limits (Groq rate-limit headers, Pinecone usage and its 429 limit errors, the report and route), and the Groq client against a local mock server (timeouts, 429/5xx retries, error mapping). They use injected fakes or local servers and never call Groq, Hugging Face, Pinecone, or Vercel.
 
 ## Notes
 

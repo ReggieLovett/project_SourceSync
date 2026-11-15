@@ -697,9 +697,8 @@ tr[data-status="error"] > td:last-child {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  /* The bottom padding keeps the stack list clear of the Next.js dev indicator,
-     which sits bottom-left during an npm run dev demo. */
-  padding: 1.5rem 0.75rem 4.25rem;
+  position: relative;
+  padding: 1.5rem 0.75rem 1.25rem;
   background: var(--ink);
   color: var(--on-ink);
 }
@@ -725,7 +724,7 @@ tr[data-status="error"] > td:last-child {
   list-style: none;
 }
 
-[data-role="sidebar"] button {
+[data-role="sidebar"] li > button {
   position: relative;
   justify-content: flex-start;
   gap: 0.8rem;
@@ -741,12 +740,12 @@ tr[data-status="error"] > td:last-child {
   white-space: nowrap;
 }
 
-[data-role="sidebar"] button svg {
+[data-role="sidebar"] li > button svg {
   flex: none;
 }
 
 /* The current mode is a washi block with a crimson seal dot. */
-[data-role="sidebar"] button::before {
+[data-role="sidebar"] li > button::before {
   content: "";
   position: absolute;
   top: 50%;
@@ -758,18 +757,18 @@ tr[data-status="error"] > td:last-child {
   transition: transform 220ms var(--ease-out);
 }
 
-[data-role="sidebar"] button[aria-current="page"] {
+[data-role="sidebar"] li > button[aria-current="page"] {
   background: var(--washi);
   color: var(--ink);
   font-weight: 700;
 }
 
-[data-role="sidebar"] button[aria-current="page"]::before {
+[data-role="sidebar"] li > button[aria-current="page"]::before {
   transform: translateY(-50%) scale(1);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  [data-role="sidebar"] button:hover:not([aria-current="page"]) {
+  [data-role="sidebar"] li > button:hover:not([aria-current="page"]) {
     background: rgba(236, 238, 237, 0.07);
     color: var(--on-ink);
   }
@@ -780,17 +779,43 @@ tr[data-status="error"] > td:last-child {
   outline-offset: -2px;
 }
 
+/* The rail's foot: the limits seal beside the stack it watches, one button that opens the panel. */
+[data-role="rail-foot"] {
+  margin: auto 0.5rem 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--on-ink-rule);
+}
+
+[data-role="limits-trigger"] {
+  justify-content: flex-start;
+  gap: 1rem;
+  width: calc(100% + 1rem);
+  min-height: 0;
+  margin: 0 -0.5rem;
+  padding: 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--on-ink-soft);
+  text-align: left;
+}
+
+[data-role="limits-trigger"][data-open] {
+  color: var(--on-ink);
+}
+
 [data-role="stack"] {
   display: grid;
   gap: 0.15rem;
-  margin: auto 0.5rem 0;
-  padding-top: 1rem;
-  border-top: 1px solid var(--on-ink-rule);
-  color: var(--on-ink-soft);
   font-size: 0.8125rem;
   line-height: 1.5;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-role="limits-trigger"]:hover {
+    background: rgba(236, 238, 237, 0.07);
+    color: var(--on-ink);
+  }
 }
 
 main {
@@ -818,6 +843,256 @@ section > header p {
 
 article {
   margin-top: 0.5rem;
+}
+
+/* ---------- Limits seal and panel ---------- */
+
+/* A washi seal framed by a carved inner hairline like the logo's. Its gauge needle
+   points at Groq's requests left today. */
+[data-role="limits-seal"] {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  background: var(--washi);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 3px var(--washi), inset 0 0 0 4px var(--rule-strong);
+  transition:
+    background-color 150ms ease,
+    box-shadow 200ms var(--ease-out);
+}
+
+/* Open: the frame presses in to ink, like a seal held down. */
+[data-role="limits-trigger"][data-open] [data-role="limits-seal"] {
+  background: var(--paper);
+  box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 5px var(--ink);
+}
+
+/* Something needs attention (Groq running low, a missing key, Pinecone unreachable). */
+[data-role="limits-trigger"][data-attention] [data-role="limits-seal"]::after {
+  content: "";
+  position: absolute;
+  top: -0.25rem;
+  right: -0.25rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  background: var(--crimson);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-role="limits-trigger"]:hover:not([data-open]) [data-role="limits-seal"] {
+    background: var(--paper);
+    box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px var(--ink);
+  }
+}
+
+/* The panel slides out from the rail's edge, level with the seal, so the modes stay in
+   view. Enter 220ms, exit 140ms; under reduced motion it only fades. */
+[data-role="limits-panel"] {
+  position: fixed;
+  inset: auto auto 1.25rem calc(18rem + 1rem);
+  box-sizing: border-box;
+  width: min(27rem, calc(100vw - 18rem - 2rem));
+  max-height: calc(100dvh - 2.5rem);
+  margin: 0;
+  padding: 1.1rem 1.35rem 1.2rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(17, 17, 16, 0.06), 0 28px 56px -24px rgba(17, 17, 16, 0.55);
+  scrollbar-width: thin;
+  opacity: 0;
+  transform: translateX(-8px) scale(0.98);
+  transform-origin: bottom left;
+  transition:
+    opacity 140ms var(--ease-out),
+    transform 140ms var(--ease-out),
+    overlay 140ms allow-discrete,
+    display 140ms allow-discrete;
+}
+
+[data-role="limits-panel"]:popover-open {
+  opacity: 1;
+  transform: none;
+  transition-duration: 220ms;
+}
+
+@starting-style {
+  [data-role="limits-panel"]:popover-open {
+    opacity: 0;
+    transform: translateX(-8px) scale(0.98);
+  }
+}
+
+[data-role="limits-panel"] > header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.3rem;
+}
+
+[data-role="limits-panel"] h2 {
+  flex: 1;
+  margin: 0;
+}
+
+[data-role="limits-panel"] > header button {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.85rem;
+}
+
+[data-role="limits-panel"] > header [data-role="icon-button"] {
+  width: 2.25rem;
+  padding: 0;
+}
+
+[data-role="limits-panel"] p {
+  margin: 0.4rem 0;
+}
+
+[data-role="limits-panel"] h3 {
+  margin: 1.4rem 0 0.7rem;
+}
+
+[data-role="limits-group"] + [data-role="limits-group"] {
+  margin-top: 1rem;
+}
+
+/* Live readings: flat hairline cells inside the panel, a number over its limit and a meter. */
+[data-role="gauges"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  list-style: none;
+}
+
+[data-role="gauges"][data-columns="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Each cell shares the row's tracks (label, number, meter, note), so the numbers line up
+   even when one label wraps. */
+[data-role="gauges"] > li {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  align-content: start;
+  min-width: 0;
+  padding: 0.75rem 0.85rem 0.85rem;
+  border: 1px solid var(--rule);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+[data-role="limits-panel"] [data-role="gauges"] p {
+  margin: 0;
+}
+
+[data-role="gauge-label"] {
+  color: var(--text-soft);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+[data-role="limits-panel"] [data-role="gauges"] [data-role="gauge-value"] {
+  margin: 0.35rem 0 0.65rem;
+  color: var(--text-soft);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+[data-role="gauge-value"] strong {
+  display: block;
+  color: var(--ink);
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+}
+
+[data-role="gauge-value"] span {
+  display: block;
+}
+
+[data-role="limits-panel"] [data-role="gauges"] [data-role="gauge-note"] {
+  margin-top: 0.55rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+[data-role="gauge-note"] small {
+  font-size: inherit;
+}
+
+[data-role="gauge-note"] strong {
+  color: var(--text);
+}
+
+meter {
+  display: block;
+  width: 100%;
+  height: 0.375rem;
+  border: 0;
+  background: var(--ground);
+  appearance: none;
+}
+
+meter::-webkit-meter-bar {
+  height: 0.375rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--ground);
+}
+
+meter::-webkit-meter-optimum-value,
+meter::-webkit-meter-suboptimum-value,
+meter::-webkit-meter-even-less-good-value {
+  border-radius: 0;
+  background: var(--ink);
+}
+
+meter::-moz-meter-bar {
+  border-radius: 0;
+  background: var(--ink);
+}
+
+/* Published plan limits fold away under a disclosure; flat inside the panel. */
+[data-role="limits-panel"] details {
+  margin-top: 0.3rem;
+}
+
+[data-role="limits-panel"] dl {
+  gap: 0.45rem 1.25rem;
+  margin: 0.4rem 0 0.2rem;
+  padding: 0.7rem 0 0.2rem;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  background: none;
+  box-shadow: none;
+}
+
+[data-role="limits-panel"] dd {
+  font-size: 0.9375rem;
+}
+
+[data-role="limits-panel"] [data-role="limits-actions"] {
+  margin-top: 0.8rem;
+}
+
+[data-role="limits-actions"] button {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.85rem;
 }
 
 /* ---------- History ---------- */
@@ -1204,7 +1479,7 @@ section[data-mode="chat"] {
     transform: none;
   }
 
-  [data-role="sidebar"] button::before {
+  [data-role="sidebar"] li > button::before {
     transition: none;
   }
 }
@@ -1237,7 +1512,7 @@ section[data-mode="chat"] {
     scrollbar-width: none;
   }
 
-  [data-role="sidebar"] button {
+  [data-role="sidebar"] li > button {
     width: auto;
     min-height: 2.5rem;
     padding: 0.5rem 0.85rem 0.5rem 1.3rem;
@@ -1245,7 +1520,7 @@ section[data-mode="chat"] {
     white-space: nowrap;
   }
 
-  [data-role="sidebar"] button svg {
+  [data-role="sidebar"] li > button svg {
     width: 1.1rem;
     height: 1.1rem;
   }
@@ -1287,6 +1562,55 @@ section[data-mode="chat"] {
 
   dd {
     margin-bottom: 0.6rem;
+  }
+
+  /* On a phone the seal sits at the right of the ink top bar and the panel drops from it. */
+  [data-role="rail-foot"] {
+    position: absolute;
+    top: 0.7rem;
+    right: 0.75rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  [data-role="limits-trigger"] {
+    width: auto;
+    margin: 0;
+    padding: 0;
+  }
+
+  [data-role="limits-seal"] {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  [data-role="limits-seal"] svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  [data-role="limits-panel"] {
+    inset: calc(0.7rem + 2.25rem + 0.5rem) 0.75rem auto 0.75rem;
+    width: auto;
+    max-height: calc(100dvh - 0.7rem - 2.25rem - 0.5rem - 0.75rem);
+    padding: 1rem 1.1rem 1.1rem;
+    transform: translateY(-6px) scale(0.97);
+    transform-origin: top right;
+  }
+
+  @starting-style {
+    [data-role="limits-panel"]:popover-open {
+      transform: translateY(-6px) scale(0.97);
+    }
+  }
+
+  [data-role="gauges"] > li {
+    padding: 0.65rem 0.7rem 0.75rem;
+  }
+
+  [data-role="gauge-value"] strong {
+    font-size: 1.375rem;
   }
 
   [data-role="history-list"] > li {
@@ -1390,5 +1714,19 @@ section[data-mode="chat"] {
     font-weight: 500;
     letter-spacing: 0.11em;
     text-transform: uppercase;
+  }
+}
+
+/* Last, so it also wins over the phone layout: the limits panel only fades. */
+@media (prefers-reduced-motion: reduce) {
+  [data-role="limits-panel"],
+  [data-role="limits-panel"]:popover-open {
+    transform: none;
+  }
+
+  @starting-style {
+    [data-role="limits-panel"]:popover-open {
+      transform: none;
+    }
   }
 }

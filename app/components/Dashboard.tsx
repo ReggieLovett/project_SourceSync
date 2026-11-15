@@ -9,6 +9,7 @@ import HallucinationChecker from "./HallucinationChecker";
 import HuggingFaceImport from "./HuggingFaceImport";
 import { BatchIcon, ChatIcon, CheckerIcon, HistoryIcon, ImportIcon } from "./icons";
 import SavedHistory from "./SavedHistory";
+import UsageLimits from "./UsageLimits";
 import type { SavedCheck, SavedConversation } from "../../lib/types";
 
 type Mode = "chat" | "checker" | "huggingface" | "batch" | "history";
@@ -58,9 +59,7 @@ export default function Dashboard({ vectorDb }: { vectorDb: string }) {
             </li>
           ))}
         </ul>
-        <p data-role="stack">
-          <span>Groq</span> <span>{vectorDb}</span> <span>Hugging Face</span>
-        </p>
+        <UsageLimits services={["Groq", vectorDb, "Hugging Face"]} />
       </nav>
       <main>
         <DocumentChatbot

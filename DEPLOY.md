@@ -89,6 +89,7 @@ git push origin main
 4. Send the answer to the checker and run it.
 5. In Batch check, run `demo-batch.json` with **Concurrency 1**.
 6. Open History; the chat and checks should be listed.
+7. Click the square seal at the bottom of the sidebar. The Limits panel shows how many Groq requests are left today and what's stored in Pinecone. Each Vercel instance remembers its own Groq readings, so if the panel says there's no reading yet, click **Check Groq now**.
 
 If something fails, open the project in Vercel, then **Logs**, and see the table below.
 
@@ -108,7 +109,7 @@ If something fails, open the project in Vercel, then **Logs**, and see the table
 | "Pinecone rejected the API key" (`VECTOR_ACCESS_DENIED`) | Copy the key again from the Pinecone console, update it in Vercel, and redeploy. |
 | "Pinecone has no index named …" (`VECTOR_INDEX_NOT_FOUND`) | Run `npm run pinecone:setup` (Step 2), or set `PINECONE_INDEX` to your index's name. |
 | "Pinecone rejected the request" (`VECTOR_REQUEST_REJECTED`) | The index wasn't created by the setup script. Delete it in the Pinecone console and run `npm run pinecone:setup` again. |
-| "Pinecone's usage limit was reached" (`VECTOR_QUOTA_EXCEEDED`) | The free plan's monthly allowance is used up. Check **Usage** in the Pinecone console; it resets monthly. |
+| "Pinecone refused the request because a free-plan limit was reached" or "Pinecone's usage limit was reached" (`VECTOR_QUOTA_EXCEEDED`) | A monthly allowance (reads, writes, or embedding tokens) is used up, or requests came too fast. Wait a minute and retry; if it persists, check **Usage** in the Pinecone console. Monthly allowances reset each month. |
 | "…isn't searchable yet" (`VECTOR_STORE_NOT_READY`) | Pinecone was slow to index the upload. Wait a few seconds, then ask your question. |
 | "Cannot reach Pinecone" (`VECTOR_STORE_UNAVAILABLE`, `VECTOR_STORE_TIMEOUT`) | Retry in a moment. |
 | "History needs a Vercel Blob store" (`HISTORY_NOT_CONFIGURED`) | Do Step 6, then redeploy. |

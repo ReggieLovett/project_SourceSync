@@ -293,9 +293,16 @@ Crisp, standard, typographic.
 - **Error:** alerts are a crimson-wash panel with a faint crimson border and deep crimson text.
 
 ### Navigation
-- **Rail:** ink column with the brand (the seal-and-wordmark logo image exported from Canva, 2.55rem tall, on the rail's own #111110 ink), five mode buttons with authored 24px-grid line icons (1.6 stroke, square caps, mitred joins), and a stack list at the foot behind an on-ink hairline.
+- **Rail:** ink column with the brand (the seal-and-wordmark logo image exported from Canva, 2.55rem tall, on the rail's own #111110 ink), five mode buttons with authored 24px-grid line icons (1.6 stroke, square caps, mitred joins), and the rail's foot behind an on-ink hairline: the limits seal beside the stack list (Groq, the vector database, Hugging Face), together one button.
 - **States:** inactive modes are soft rice-paper text on transparent; hover adds a faint light wash; the current mode is a pale washi block with ink bold text and a crimson square dot that scales in over 220ms. Focus inside the rail is a gold outline inset by 2px.
 - **Mobile:** a horizontal, scrolling ink tab bar at the top; the current tab scrolls into view whenever the mode changes.
+
+### Limits seal and panel
+- **Seal:** a 2.75rem washi square at the left of the rail's foot, framed by a carved inner hairline like the logo's, holding the gauge line icon; the stack list sits to its right and the whole row is one button (under 48rem the seal alone, 2.25rem, sits at the right of the tab bar). The needle points at the share of Groq requests left today. Hover gives the row the rail's faint light wash and the seal paper with an ink frame; open presses the frame to 2px ink and brightens the stack. A 0.6rem crimson square at the seal's corner marks something that needs attention. Focus is the rail's gold outline. Clean edges: no stamp mask.
+- **Panel:** a native popover rendered into the body (so the rail's styles never reach it), sliding out from the rail's edge level with the foot so the modes stay in view (dropping from the seal on a phone); 27rem, paper with a hairline border and a deeper floating shadow than the paper lift. It enters in 220ms (opacity, 8px slide, scale 0.98 from its bottom-left corner) and leaves in 140ms; under reduced motion it only fades. Escape or a click outside closes it, and it reopens scrolled to the top.
+- **Gauges:** flat hairline cells in two or three columns sharing subgrid rows (label, number, meter, caption), so numbers line up even when a label wraps: an uppercase 0.75rem label, a 1.625rem number over "of N left/used", a 0.375rem square meter (ink on the ground grey), and a 0.8125rem caption. Published plan limits fold under disclosures as a flat definition list.
+
+The Next.js development badge is moved to the bottom right (`devIndicators` in `next.config.mjs`) so it never covers the seal.
 
 ### Chat
 - **Messages:** user messages are ink blocks aligned right (max 80%) with a gold speaker label; assistant answers are paper surfaces with the paper lift, preceded by an uppercase speaker label. New messages ease in 5px over 220ms.

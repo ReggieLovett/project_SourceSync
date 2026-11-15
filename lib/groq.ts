@@ -9,6 +9,7 @@ import type {
 import { z } from "zod";
 import { groqSettings } from "./config";
 import { AppError, cancelledError, isAbortError } from "./errors";
+import { recordGroqReading } from "./groq-limits";
 
 type Settings = ReturnType<typeof groqSettings>;
 
@@ -133,30 +134,62 @@ export function toAppError(
   return new AppError(502, "GROQ_REQUEST_FAILED", "The Groq request failed unexpectedly. Try again.");
 }
 
-async function complete(
-  params: ChatCompletionCreateParamsNonStreaming,
-  signal?: AbortSignal,
-): Promise<{ content: string; finishReason: string }> {
+function configuredClient(): { settings: Settings; groq: Groq } {
   const settings = groqSettings();
   const { apiKey } = settings;
   if (!apiKey) {
     throw new AppError(500, "GROQ_NOT_CONFIGURED", "GROQ_API_KEY is not set. Add it to .env.local and restart the dev server.");
   }
+  return { settings, groq: client({ ...settings, apiKey }) };
+}
+
+async function complete(
+  params: ChatCompletionCreateParamsNonStreaming,
+  signal?: AbortSignal,
+): Promise<{ content: string; finishReason: string }> {
+  const { settings, groq } = configuredClient();
   if (signal?.aborted) throw cancelledError();
-  const groq = client({ ...settings, apiKey });
   const history: RetryHistory = { rateLimits: 0, failures: 0, waitedMs: 0 };
   while (true) {
     try {
-      const completion = await groq.chat.completions.create(params, { signal });
+      const { data: completion, response } = await groq.chat.completions.create(params, { signal }).withResponse();
+      // Every reply says how much of the rate limits is left; the Limits view shows it.
+      recordGroqReading(params.model, response.headers);
       const choice = completion.choices[0];
       return { content: choice?.message?.content ?? "", finishReason: choice?.finish_reason ?? "unknown" };
     } catch (error) {
+      if (error instanceof APIError) recordGroqReading(params.model, error.headers);
       const delay = signal?.aborted ? null : retryDelayMs(error, history, settings);
       if (delay === null) throw toAppError(error, params.model, settings);
       if (error instanceof RateLimitError) history.rateLimits++;
       else history.failures++;
       history.waitedMs += delay;
       await sleep(delay, signal);
+    }
+  }
+}
+
+/**
+ * Read the current rate limits with the smallest possible request (one output token)
+ * per configured model, for the Limits view when nothing has called Groq yet.
+ * A 429 still carries the headers, so it counts as a reading, not a failure.
+ */
+export async function checkGroqLimits(signal?: AbortSignal): Promise<void> {
+  const { settings, groq } = configuredClient();
+  for (const model of new Set([settings.chatModel, settings.checkerModel])) {
+    if (signal?.aborted) throw cancelledError();
+    try {
+      const { response } = await groq.chat.completions.create({
+        model,
+        messages: [{ role: "user", content: "ok" }],
+        max_completion_tokens: 1,
+        ...reasoningOptions(model),
+      }, { signal }).withResponse();
+      recordGroqReading(model, response.headers);
+    } catch (error) {
+      if (error instanceof APIError) recordGroqReading(model, error.headers);
+      if (error instanceof RateLimitError) continue;
+      throw toAppError(error, model, settings);
     }
   }
 }

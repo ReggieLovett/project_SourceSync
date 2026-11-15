@@ -270,3 +270,70 @@ export type HfImportResponse = {
   embedding: HfEmbeddingSummary;
   durationMs: number;
 };
+
+/** One Groq rate-limit window as last reported in its x-ratelimit-* headers. */
+export type GroqLimitBucket = {
+  limit: number;
+  remaining: number;
+  /** When the window is full again (it refills continuously until then); null if not reported. */
+  resetsAt: string | null;
+};
+
+export type GroqLimitReading = {
+  model: string;
+  observedAt: string;
+  /** Groq's request window is a day; its token window is a minute. */
+  requestsPerDay: GroqLimitBucket | null;
+  tokensPerMinute: GroqLimitBucket | null;
+};
+
+/** A model's published free-plan limits (Groq doesn't report the per-minute request or daily token limits). */
+export type GroqPublishedLimits = {
+  requestsPerMinute: number;
+  requestsPerDay: number;
+  tokensPerMinute: number;
+  tokensPerDay: number;
+};
+
+export type PineconePlanLimits = {
+  plan: string;
+  storageGb: number;
+  readUnitsPerMonth: number;
+  writeUnitsPerMonth: number;
+  embeddingModel: string;
+  embeddingTokensPerMonth: number;
+  /** Set while a temporary allowance applies, e.g. when it returns to the usual amount. */
+  embeddingTokensNote: string | null;
+  embeddingTokensPerMinute: { documents: number; questions: number };
+  indexes: number;
+  namespacesPerIndex: number;
+  region: string;
+};
+
+export type PineconeUsage = {
+  indexesInProject: number;
+  /** `label` reads after a count, e.g. "document chunks". */
+  namespaces: { name: string; label: string; records: number }[];
+  totalRecords: number;
+};
+
+export type LimitsResponse = {
+  checkedAt: string;
+  /** When the published (not live) limits below were last checked against the providers' pages. */
+  publishedAsOf: string;
+  groq: {
+    configured: boolean;
+    /** The chat and checker models, without duplicates. */
+    models: string[];
+    readings: GroqLimitReading[];
+    published: Record<string, GroqPublishedLimits>;
+  };
+  pinecone: {
+    /** True when PINECONE_API_KEY is set, so the app stores documents in Pinecone. */
+    connected: boolean;
+    index: string | null;
+    plan: PineconePlanLimits;
+    usage: PineconeUsage | null;
+    error: { message: string; code: string } | null;
+  };
+};

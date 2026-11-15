@@ -4,6 +4,7 @@
 // Create it once with `npm run pinecone:setup`.
 import type { Pinecone } from "@pinecone-database/pinecone";
 import { AppError, cancelledError } from "./errors";
+import type { PineconeUsage } from "./types";
 import type { VectorMatch, VectorRecord, VectorWhere } from "./vector-store";
 
 /** The embedded field and model; scripts/pinecone-setup.mjs creates the index with the same values. */
@@ -33,15 +34,33 @@ export type OpenNamespace = (namespace: string) => Promise<PineconeDocuments>;
 
 let client: { apiKey: string; pinecone: Promise<Pinecone> } | undefined;
 
-export function pineconeNamespaces(apiKey: string, indexName: string): OpenNamespace {
+function pineconeClient(apiKey: string): Promise<Pinecone> {
   if (client?.apiKey !== apiKey) {
     client = {
       apiKey,
       pinecone: import("@pinecone-database/pinecone").then(({ Pinecone }) => new Pinecone({ apiKey })),
     };
   }
-  const pinecone = client.pinecone;
+  return client.pinecone;
+}
+
+export function pineconeNamespaces(apiKey: string, indexName: string): OpenNamespace {
+  const pinecone = pineconeClient(apiKey);
   return async (namespace) => (await pinecone).index({ name: indexName, namespace }).documents as unknown as PineconeDocuments;
+}
+
+/** The project- and index-level reads the Limits view uses; tests pass a fake. */
+export type PineconeStats = {
+  listIndexes(): Promise<{ indexes?: Array<{ name: string }> }>;
+  describeIndexStats(): Promise<{ namespaces?: Record<string, { recordCount: number }>; totalRecordCount?: number }>;
+};
+
+export function pineconeStats(apiKey: string, indexName: string): PineconeStats {
+  const pinecone = pineconeClient(apiKey);
+  return {
+    listIndexes: async () => (await pinecone).indexes.list(),
+    describeIndexStats: async () => (await pinecone).index({ name: indexName }).describeIndexStats(),
+  };
 }
 
 /** `{ documentId: "x" }` → `{ documentId: { $eq: "x" } }`, Pinecone's filter syntax. */
@@ -53,7 +72,13 @@ function describeIndexError(error: unknown, indexName: string): AppError {
   if (error instanceof AppError) return error;
   // The SDK sets error.name (e.g. "PineconeAuthorizationError"). Constructor names
   // can't be used: production bundles minify them.
-  switch ((error as Error | null)?.name) {
+  const { name, message } = (error ?? {}) as Partial<Error>;
+  // The SDK has no class for 429, which is how Pinecone reports a used-up monthly
+  // allowance (read units, write units, embedding tokens) or a per-minute rate limit.
+  if (name === "PineconeUnmappedHttpError" && /\bStatus: 429\b/.test(message ?? "")) {
+    return new AppError(429, "VECTOR_QUOTA_EXCEEDED", "Pinecone refused the request because a free-plan limit was reached: a monthly allowance (reads, writes, or embedding tokens) or the per-minute rate. Wait a minute and retry; if it keeps happening, open Limits and check Usage in the Pinecone console.");
+  }
+  switch (name) {
     case "PineconeAuthorizationError":
       return new AppError(503, "VECTOR_ACCESS_DENIED", "Pinecone rejected the API key. Check PINECONE_API_KEY.");
     case "PineconeNotFoundError":
@@ -152,4 +177,26 @@ export async function pineconeWaitUntilSearchable(
     if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
   throw new AppError(504, "VECTOR_STORE_NOT_READY", "The document was saved to Pinecone but isn't searchable yet. Wait a few seconds, then ask your question.");
+}
+
+/**
+ * What Source Sync has stored in Pinecone: indexes in the project, and records per
+ * namespace in its index. Monthly usage (read and write units, embedding tokens,
+ * storage) is only reported in the Pinecone console.
+ */
+export async function pineconeUsage(
+  stats: PineconeStats, indexName: string, labels: Record<string, string>, signal?: AbortSignal,
+): Promise<PineconeUsage> {
+  const [list, description] = await Promise.all([
+    call(indexName, () => stats.listIndexes(), signal),
+    call(indexName, () => stats.describeIndexStats(), signal),
+  ]);
+  const namespaces = Object.entries(description.namespaces ?? {})
+    .map(([name, summary]) => ({ name, label: labels[name] ?? `records in "${name}"`, records: summary.recordCount }))
+    .sort((a, b) => b.records - a.records);
+  return {
+    indexesInProject: list.indexes?.length ?? 0,
+    namespaces,
+    totalRecords: description.totalRecordCount ?? namespaces.reduce((sum, namespace) => sum + namespace.records, 0),
+  };
 }

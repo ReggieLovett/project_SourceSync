@@ -70,6 +70,32 @@ export function HistoryIcon(props: IconProps) {
   );
 }
 
+/**
+ * A gauge: how much of the free plans is left. `fraction` (0 empty, 1 full) points
+ * the needle; without it the needle rests at its usual three-quarters.
+ */
+export function LimitsIcon({ fraction, ...props }: IconProps & { fraction?: number | null }) {
+  const f = fraction === null || fraction === undefined ? 0.72 : Math.min(Math.max(fraction, 0), 1);
+  const angle = Math.PI * (1 - f);
+  const x = (12 + 5.6 * Math.cos(angle)).toFixed(2);
+  const y = (16.5 - 5.6 * Math.sin(angle)).toFixed(2);
+  return (
+    <Icon {...props}>
+      <path d="M4.5 16.5a7.5 7.5 0 0 1 15 0M4 19.5h16" />
+      <path d={`M12 16.5L${x} ${y}`} />
+      <rect x="11.1" y="15.6" width="1.8" height="1.8" fill="currentColor" stroke="none" />
+    </Icon>
+  );
+}
+
+export function CloseIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+    </Icon>
+  );
+}
+
 export function AttachIcon(props: IconProps) {
   return (
     <Icon {...props}>

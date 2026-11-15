@@ -59,6 +59,16 @@ Updated 2026-11-01. The project was rebuilt into the "AI Chatbot & RAG Hallucina
 - Pinecone and Blob errors are mapped by `error.name` and `instanceof`, not constructor names, which production bundles minify (found by testing the production build).
 - Verified: 68 tests, typecheck, build, the setup script reaching Pinecone with a test key, and a standalone production build (password prompt, sidebar label, Pinecone's rejection mapped to `VECTOR_ACCESS_DENIED`, missing-configuration messages). Local mode unchanged. Not yet verified: a real Pinecone index, Vercel deployment, or Blob store.
 
+## Follow-up, 2026-11-15: Limits seal
+
+- A square seal at the foot of the rail, in one button with the stack list (top right on a phone), opens a Limits panel (a native popover rendered into `<body>`, sliding out beside the rail). The needle in its gauge icon points at Groq's requests left today; a crimson square marks a problem. The panel shows live Groq readings, Pinecone usage, and the published free-plan limits.
+- Groq readings come from the `x-ratelimit-*` headers on every completion and 429 (`lib/groq-limits.ts`, stored on `globalThis` so all routes in one process share them). They report requests per day and tokens per minute; the per-minute request and daily token limits are published figures. `POST /api/limits` makes a one-token request to read them on demand.
+- Pinecone usage is `indexes.list()` plus `describeIndexStats()` (`pineconeUsage` in `lib/pinecone.ts`). Monthly read and write units, embedding tokens, and storage are not available to apps, so the panel links to the console.
+- Fixed: Pinecone reports used-up monthly allowances as HTTP 429, which the SDK maps to `PineconeUnmappedHttpError`; it fell through to a generic 500. It now maps to 429 `VECTOR_QUOTA_EXCEEDED` with a clear message.
+- Published limits (checked 2026-11-15) are constants in `lib/limits.ts`: Groq free plan for `openai/gpt-oss-120b` (30 RPM, 1,000 RPD, 8,000 TPM, 200,000 TPD) and Pinecone Starter (2 GB, 1M read units and 2M write units a month, 5M embedding tokens a month, raised to 10M from Nov 4 through Dec 31, 2026, which the code switches back automatically; 5 indexes, 100 namespaces each).
+- The Next.js dev badge moved to the bottom right so it doesn't cover the seal.
+- Verified: 83 tests (15 new), typecheck, build, and in the browser at 1280x800 and phone width: a real Groq reading via **Check Groq now**, a stubbed Pinecone reading, open/close, Escape, and scroll reset. Not verified: a real Pinecone index, or the panel on Vercel.
+
 ## Known limitations
 
 - **Healthcare Mode** still relies on LLM judgments. The literal-match flag made the gate effective in testing, but the flag and verdicts can still be wrong, so treat results as an audit aid, not clinical validation.
