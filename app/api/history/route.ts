@@ -1,4 +1,4 @@
-import { listHistory } from "../../../lib/history";
+import { historyStoreFor, listHistory } from "../../../lib/history";
 import { errorResponse } from "../../../lib/http";
 import type { HistoryListResponse } from "../../../lib/types";
 
@@ -6,9 +6,9 @@ import type { HistoryListResponse } from "../../../lib/types";
 export const dynamic = "force-dynamic";
 
 /** → { entries: HistorySummary[] }, most recently updated first */
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
   try {
-    const body: HistoryListResponse = { entries: await listHistory() };
+    const body: HistoryListResponse = { entries: await listHistory(historyStoreFor(request)) };
     return Response.json(body);
   } catch (error) {
     return errorResponse(error);

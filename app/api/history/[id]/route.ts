@@ -1,14 +1,14 @@
 import { LIMITS } from "../../../../lib/config";
-import { assertHistoryId, deleteHistoryEntry, getHistoryEntry, saveHistoryEntry } from "../../../../lib/history";
+import { assertHistoryId, deleteHistoryEntry, getHistoryEntry, historyStoreFor, saveHistoryEntry } from "../../../../lib/history";
 import { errorResponse, readJson } from "../../../../lib/http";
 
 type Context = { params: Promise<{ id: string }> };
 
 /** → HistoryEntry (the full saved conversation or check) */
-export async function GET(_request: Request, { params }: Context): Promise<Response> {
+export async function GET(request: Request, { params }: Context): Promise<Response> {
   try {
     const { id } = await params;
-    return Response.json(await getHistoryEntry(id));
+    return Response.json(await getHistoryEntry(id, historyStoreFor(request)));
   } catch (error) {
     return errorResponse(error);
   }
@@ -20,17 +20,17 @@ export async function PUT(request: Request, { params }: Context): Promise<Respon
     const { id } = await params;
     assertHistoryId(id);
     const body = await readJson(request, LIMITS.historyEntryBytes);
-    return Response.json(await saveHistoryEntry(id, body));
+    return Response.json(await saveHistoryEntry(id, body, historyStoreFor(request)));
   } catch (error) {
     return errorResponse(error);
   }
 }
 
 /** → { deleted: true, id } */
-export async function DELETE(_request: Request, { params }: Context): Promise<Response> {
+export async function DELETE(request: Request, { params }: Context): Promise<Response> {
   try {
     const { id } = await params;
-    await deleteHistoryEntry(id);
+    await deleteHistoryEntry(id, historyStoreFor(request));
     return Response.json({ deleted: true, id });
   } catch (error) {
     return errorResponse(error);

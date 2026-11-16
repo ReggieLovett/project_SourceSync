@@ -167,7 +167,7 @@ The dashboard saves with `PUT /api/history/<id>`, where `<id>` is a client-gener
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `GROQ_API_KEY` | (required) | Groq key, server-only |
+| `GROQ_API_KEY` | (required) | Groq key, server-only. `GROQ_API_KEY_2` is also accepted and takes precedence (for Vercel projects that already have a `GROQ_API_KEY`) |
 | `GROQ_CHAT_MODEL`, `GROQ_CHECKER_MODEL` | `openai/gpt-oss-120b` | Models for answering and checking (`GROQ_MODEL` sets both) |
 | `GROQ_REASONING_EFFORT` | `low` | gpt-oss reasoning effort: low, medium, or high |
 | `GROQ_TIMEOUT_MS` | `60000` | Per-attempt request timeout |
@@ -180,7 +180,7 @@ The dashboard saves with `PUT /api/history/<id>`, where `<id>` is a client-gener
 | `HISTORY_DIR` | `.data/history` | Folder for saved conversations and checks (gitignored) |
 | `PINECONE_API_KEY` | (empty) | Use Pinecone and its hosted embeddings instead of local Chroma; required on Vercel (see DEPLOY.md) |
 | `PINECONE_INDEX` | `source-sync` | Pinecone index, created once with `npm run pinecone:setup` |
-| `SITE_PASSWORD` | (empty) | Password for every page and API route; required on Vercel |
+| `SITE_PASSWORD` | (empty) | Password for every page and API route. Without it the site is public; on Vercel each browser then keeps its own History (anonymous cookie) |
 | `BLOB_READ_WRITE_TOKEN` | (set by Vercel) | Stores History in a private Vercel Blob store instead of files |
 
 **Models.** Groq retired `llama-3.1-70b-versatile` (and Llama 3.3 70B is also no longer offered to this key), so the default is `openai/gpt-oss-120b`, which gets Groq's strict JSON-schema decoding. Other models fall back to JSON mode, with the schema in the prompt plus zod validation.
@@ -195,7 +195,7 @@ npm test
 npm run build
 ```
 
-There are 83 unit tests: checker logic and Healthcare Mode (including the literal-match gate), evidence matching, CSV export, batch concurrency and summaries, the Hugging Face importer, real PDF/DOCX parsing, chunking, History, the deployment settings (site password, vector database and History selection, the Pinecone backend, Vercel Blob), Limits (Groq rate-limit headers, Pinecone usage and its 429 limit errors, the report and route), and the Groq client against a local mock server (timeouts, 429/5xx retries, error mapping). They use injected fakes or local servers and never call Groq, Hugging Face, Pinecone, or Vercel.
+There are 89 unit tests: checker logic and Healthcare Mode (including the literal-match gate), evidence matching, CSV export, batch concurrency and summaries, the Hugging Face importer, real PDF/DOCX parsing, chunking, History, the deployment settings (site password, the public site's per-visitor History and cookie, the Groq key names, vector database and History selection, the Pinecone backend, Vercel Blob), Limits (Groq rate-limit headers, Pinecone usage and its 429 limit errors, the report and route), and the Groq client against a local mock server (timeouts, 429/5xx retries, error mapping). They use injected fakes or local servers and never call Groq, Hugging Face, Pinecone, or Vercel.
 
 ## Notes
 

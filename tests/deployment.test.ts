@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { historySettings, vectorStoreSettings } from "../lib/config";
+import { NextRequest } from "next/server";
+import { groqSettings, historyPerVisitor, historySettings, vectorStoreSettings } from "../lib/config";
 import { AppError } from "../lib/errors";
 import {
   blobHistoryStore,
   deleteHistoryEntry,
   getHistoryEntry,
+  historyStore,
   listHistory,
   saveHistoryEntry,
   type BlobApi,
@@ -21,6 +23,8 @@ import {
 } from "../lib/pinecone";
 import { passwordMatches, siteAccess } from "../lib/site-auth";
 import type { HistorySaveRequest } from "../lib/types";
+import { isVisitorId, VISITOR_COOKIE, visitorFromCookies } from "../lib/visitor";
+import { proxy } from "../proxy";
 import { checkResult } from "./fixtures";
 
 // ---------- Environment helpers ----------
@@ -28,6 +32,7 @@ import { checkResult } from "./fixtures";
 const ENV_KEYS = [
   "PINECONE_API_KEY", "PINECONE_INDEX", "CHROMA_HOST", "CHROMA_PORT",
   "BLOB_READ_WRITE_TOKEN", "BLOB_STORE_ID", "HISTORY_DIR", "VERCEL", "NEXT_PUBLIC_VERCEL_ENV",
+  "SITE_PASSWORD", "GROQ_API_KEY", "GROQ_API_KEY_2",
 ] as const;
 const saved = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
 
@@ -60,16 +65,16 @@ async function rejectsWith(promise: Promise<unknown> | (() => unknown), status: 
 // ---------- Site password ----------
 
 describe("site password", () => {
-  it("leaves the site open locally without a password, and refuses to run unprotected on Vercel", () => {
-    assert.equal(siteAccess(null, undefined, false), "open");
-    assert.equal(siteAccess(null, undefined, true), "unconfigured");
+  it("leaves the site public without a password", () => {
+    assert.equal(siteAccess(null, undefined), "open");
+    assert.equal(siteAccess(basic("anyone", "x"), undefined), "open");
   });
 
   it("asks for the password until the right one is given, with any username", () => {
-    assert.equal(siteAccess(null, "demo-pass", true), "challenge");
-    assert.equal(siteAccess(basic("anyone", "wrong"), "demo-pass", true), "challenge");
-    assert.equal(siteAccess(basic("anyone", "demo-pass"), "demo-pass", true), "allowed");
-    assert.equal(siteAccess(basic("", "demo-pass"), "demo-pass", false), "allowed");
+    assert.equal(siteAccess(null, "demo-pass"), "challenge");
+    assert.equal(siteAccess(basic("anyone", "wrong"), "demo-pass"), "challenge");
+    assert.equal(siteAccess(basic("anyone", "demo-pass"), "demo-pass"), "allowed");
+    assert.equal(siteAccess(basic("", "demo-pass"), "demo-pass"), "allowed");
   });
 
   it("checks only the part after the first colon, and rejects malformed headers", () => {
@@ -81,9 +86,91 @@ describe("site password", () => {
   });
 });
 
+// ---------- Public site: proxy and visitor IDs ----------
+
+const VISITOR = "0f8fad5b-d9cb-469f-a165-70867728950e";
+const OTHER_VISITOR = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+
+function request(url: string, headers: Record<string, string> = {}) {
+  return new NextRequest(new URL(url), { headers });
+}
+
+describe("public site", () => {
+  it("gives each browser an anonymous ID on a public deployment, visible to the same request", () => {
+    env({ VERCEL: "1" });
+    const response = proxy(request("https://demo.vercel.app/api/history"));
+    assert.equal(response.status, 200);
+    const cookie = response.cookies.get(VISITOR_COOKIE);
+    assert.ok(cookie && isVisitorId(cookie.value));
+    assert.equal(cookie.httpOnly, true);
+    assert.equal(cookie.secure, true);
+    assert.equal(cookie.sameSite, "lax");
+    assert.match(response.headers.get("x-middleware-request-cookie") ?? "", new RegExp(cookie.value));
+  });
+
+  it("keeps an existing ID, and sets none locally or behind a password", () => {
+    env({ VERCEL: "1" });
+    const returning = proxy(request("https://demo.vercel.app/", { cookie: `${VISITOR_COOKIE}=${VISITOR}` }));
+    assert.equal(returning.cookies.get(VISITOR_COOKIE), undefined);
+
+    env({});
+    assert.equal(proxy(request("http://localhost:3000/")).cookies.get(VISITOR_COOKIE), undefined);
+
+    env({ VERCEL: "1", SITE_PASSWORD: "demo-pass" });
+    const locked = proxy(request("https://demo.vercel.app/"));
+    assert.equal(locked.status, 401);
+    assert.match(locked.headers.get("www-authenticate") ?? "", /Basic/);
+    const unlocked = proxy(request("https://demo.vercel.app/", { authorization: basic("x", "demo-pass") }));
+    assert.equal(unlocked.status, 200);
+    assert.equal(unlocked.cookies.get(VISITOR_COOKIE), undefined);
+  });
+
+  it("reads only a well-formed visitor ID from the Cookie header", () => {
+    assert.equal(visitorFromCookies(`theme=dark; ${VISITOR_COOKIE}=${VISITOR}; other=1`), VISITOR);
+    assert.equal(visitorFromCookies(`${VISITOR_COOKIE}=../../etc`), undefined);
+    assert.equal(visitorFromCookies("theme=dark"), undefined);
+    assert.equal(visitorFromCookies(null), undefined);
+  });
+
+  it("keeps each visitor's History separate on a public deployment", async () => {
+    env({ VERCEL: "1", BLOB_READ_WRITE_TOKEN: "test" });
+    assert.equal(historyPerVisitor(), true);
+    const { files, api } = fakeBlob();
+    const mine = historyStore(VISITOR, async () => api);
+    const theirs = historyStore(OTHER_VISITOR, async () => api);
+
+    await saveHistoryEntry(ID_A, check, mine);
+    assert.ok(files.has(`history/visitors/${VISITOR}/${ID_A}.json`));
+    assert.deepEqual((await listHistory(mine)).map((entry) => entry.id), [ID_A]);
+    assert.deepEqual(await listHistory(theirs), []);
+    await rejectsWith(getHistoryEntry(ID_A, theirs), 404, "HISTORY_NOT_FOUND");
+    await rejectsWith(deleteHistoryEntry(ID_A, theirs), 404, "HISTORY_NOT_FOUND");
+    await rejectsWith(async () => historyStore(undefined, async () => api), 400, "HISTORY_NEEDS_COOKIES");
+  });
+
+  it("shares History behind a password, as a team demo does", async () => {
+    env({ VERCEL: "1", BLOB_READ_WRITE_TOKEN: "test", SITE_PASSWORD: "demo-pass" });
+    assert.equal(historyPerVisitor(), false);
+    const { files, api } = fakeBlob();
+    await saveHistoryEntry(ID_A, check, historyStore(undefined, async () => api));
+    assert.ok(files.has(`history/${ID_A}.json`));
+  });
+});
+
 // ---------- Configuration modes ----------
 
 describe("deployment configuration", () => {
+  it("reads the Groq key from GROQ_API_KEY_2 first, then GROQ_API_KEY", () => {
+    env({ GROQ_API_KEY: "gsk-one" });
+    assert.equal(groqSettings().apiKey, "gsk-one");
+    env({ GROQ_API_KEY_2: "gsk-two" });
+    assert.equal(groqSettings().apiKey, "gsk-two");
+    env({ GROQ_API_KEY: "gsk-one", GROQ_API_KEY_2: "gsk-two" });
+    assert.equal(groqSettings().apiKey, "gsk-two");
+    env({});
+    assert.equal(groqSettings().apiKey, undefined);
+  });
+
   it("uses local Chroma by default and Pinecone when an API key is set", () => {
     env({});
     assert.equal(vectorStoreSettings().backend, "chroma");

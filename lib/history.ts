@@ -5,8 +5,9 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { historySettings, LIMITS } from "./config";
+import { historyPerVisitor, historySettings, LIMITS } from "./config";
 import { AppError } from "./errors";
+import { isVisitorId, visitorFromCookies } from "./visitor";
 import type {
   ChatResponse,
   CheckResult,
@@ -303,9 +304,28 @@ export function blobHistoryStore(prefix: string, loadApi: () => Promise<BlobApi>
 }
 
 /** The store this deployment is configured for (see historySettings). */
-export function historyStore(): HistoryStore {
+/**
+ * The store to use. On a public deployment (Vercel without SITE_PASSWORD) each browser
+ * gets its own folder, named by the anonymous visitor cookie proxy.ts sets, so visitors
+ * never see each other's History.
+ */
+export function historyStore(visitor?: string, loadBlob?: () => Promise<BlobApi>): HistoryStore {
   const settings = historySettings();
-  return settings.backend === "blob" ? blobHistoryStore(settings.prefix) : fileHistoryStore(path.resolve(settings.dir));
+  let scope = "";
+  if (historyPerVisitor()) {
+    if (!isVisitorId(visitor)) {
+      throw new AppError(400, "HISTORY_NEEDS_COOKIES", "History on this site is kept per browser, which needs cookies. Allow cookies for this site, then reload.");
+    }
+    scope = `visitors/${visitor}/`;
+  }
+  return settings.backend === "blob"
+    ? blobHistoryStore(settings.prefix + scope, loadBlob)
+    : fileHistoryStore(path.resolve(settings.dir, scope));
+}
+
+/** The store for one API request, scoped to its visitor when the site is public. */
+export function historyStoreFor(request: Request): HistoryStore {
+  return historyStore(visitorFromCookies(request.headers.get("cookie")));
 }
 
 // ---------- Operations ----------

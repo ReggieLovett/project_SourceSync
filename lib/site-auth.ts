@@ -1,15 +1,14 @@
-// Site-wide password for deployments (HTTP Basic auth, checked in proxy.ts).
+// Optional site-wide password (HTTP Basic auth, checked in proxy.ts).
 import { createHash, timingSafeEqual } from "node:crypto";
 
-export type SiteAccess = "open" | "allowed" | "challenge" | "unconfigured";
+export type SiteAccess = "open" | "allowed" | "challenge";
 
 /**
- * Decide one request. Locally, no password means the site is open. On Vercel a
- * password is required, so a public deployment can never run unprotected by
- * accident (anyone could otherwise use the Groq key and read History).
+ * Decide one request. Without SITE_PASSWORD the site is public (locally and on Vercel,
+ * e.g. for a portfolio); with one, every page and API route asks for it.
  */
-export function siteAccess(authorization: string | null, password: string | undefined, hosted: boolean): SiteAccess {
-  if (!password) return hosted ? "unconfigured" : "open";
+export function siteAccess(authorization: string | null, password: string | undefined): SiteAccess {
+  if (!password) return "open";
   return passwordMatches(authorization, password) ? "allowed" : "challenge";
 }
 

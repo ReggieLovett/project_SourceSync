@@ -7,7 +7,7 @@ import type {
   ChatCompletionMessageParam,
 } from "groq-sdk/resources/chat/completions";
 import { z } from "zod";
-import { groqSettings } from "./config";
+import { GROQ_KEY_NAMES, groqSettings } from "./config";
 import { AppError, cancelledError, isAbortError } from "./errors";
 import { recordGroqReading } from "./groq-limits";
 
@@ -106,7 +106,7 @@ export function toAppError(
     return new AppError(502, "GROQ_UNREACHABLE", "Could not reach the Groq API. Check your internet connection and try again.");
   }
   if (error instanceof AuthenticationError) {
-    return new AppError(502, "GROQ_AUTH_FAILED", "Groq rejected GROQ_API_KEY. Check the key in .env.local, then restart the dev server.");
+    return new AppError(502, "GROQ_AUTH_FAILED", `Groq rejected the API key (${GROQ_KEY_NAMES}). Check it in .env.local or the Vercel project's environment variables, then restart or redeploy.`);
   }
   if (error instanceof PermissionDeniedError) {
     return new AppError(502, "GROQ_PERMISSION_DENIED", `This Groq API key may not use ${model}: ${upstreamMessage(error)}`);
@@ -138,7 +138,7 @@ function configuredClient(): { settings: Settings; groq: Groq } {
   const settings = groqSettings();
   const { apiKey } = settings;
   if (!apiKey) {
-    throw new AppError(500, "GROQ_NOT_CONFIGURED", "GROQ_API_KEY is not set. Add it to .env.local and restart the dev server.");
+    throw new AppError(500, "GROQ_NOT_CONFIGURED", `No Groq API key is set (${GROQ_KEY_NAMES}). Add it to .env.local, or to the Vercel project's environment variables, then restart or redeploy.`);
   }
   return { settings, groq: client({ ...settings, apiKey }) };
 }

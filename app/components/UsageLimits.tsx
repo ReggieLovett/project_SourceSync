@@ -169,7 +169,7 @@ export default function UsageLimits({ services }: { services: string[] }) {
         <>
           <h3>Groq · the AI</h3>
           {!groq.configured ? (
-            <p role="alert">GROQ_API_KEY is not set, so chat and checks can&apos;t run.</p>
+            <p role="alert">No Groq API key is set (GROQ_API_KEY or GROQ_API_KEY_2), so chat and checks can&apos;t run.</p>
           ) : null}
           {groq.models.map((model) => {
             const reading = groq.readings.find((item) => item.model === model);

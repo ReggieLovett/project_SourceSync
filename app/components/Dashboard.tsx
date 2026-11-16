@@ -24,8 +24,8 @@ const MODES: { id: Mode; label: string; Icon: ComponentType<{ size?: number }> }
 
 // Semantic HTML styled by app/globals.css, which targets elements and data-*
 // hooks only (no classes or inline styles).
-/** `vectorDb` names the database the server is configured for (see app/page.tsx). */
-export default function Dashboard({ vectorDb }: { vectorDb: string }) {
+/** `vectorDb` and `historyNote` describe how the server is configured (see app/page.tsx). */
+export default function Dashboard({ vectorDb, historyNote }: { vectorDb: string; historyNote: string }) {
   const [mode, setMode] = useState<Mode>("chat");
   // A new object on every "Send to Checker" click, so repeat sends still refill the form.
   const [checkerDraft, setCheckerDraft] = useState<CheckerDraft | null>(null);
@@ -82,6 +82,7 @@ export default function Dashboard({ vectorDb }: { vectorDb: string }) {
         <BatchProcessing hidden={mode !== "batch"} loaded={batchItems} onLoad={setBatchItems} />
         <SavedHistory
           hidden={mode !== "history"}
+          note={historyNote}
           onOpen={(entry) => {
             if (entry.kind === "conversation") {
               setOpenConversation({ ...entry });

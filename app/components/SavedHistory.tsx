@@ -12,9 +12,12 @@ import { useRequest } from "./hooks";
  */
 export default function SavedHistory({
   hidden,
+  note,
   onOpen,
 }: {
   hidden: boolean;
+  /** Where saved items are kept: this computer, this browser, or the whole site. */
+  note: string;
   onOpen: (entry: HistoryEntry) => void;
 }) {
   const [entries, setEntries] = useState<HistorySummary[] | null>(null);
@@ -132,10 +135,7 @@ export default function SavedHistory({
     <section data-mode="history" hidden={hidden} aria-labelledby="history-heading">
       <header>
         <h1 id="history-heading">History</h1>
-        <p>
-          Every chat and every check is saved automatically on this computer. Open one to pick up where you left
-          off, or delete what you no longer need.
-        </p>
+        <p>{note} Open one to pick up where you left off, or delete what you no longer need.</p>
       </header>
 
       {error ? <p role="alert">Couldn&apos;t load History: {error}</p> : null}

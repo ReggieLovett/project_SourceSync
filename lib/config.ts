@@ -18,10 +18,16 @@ function integer(name: string, fallback: number, min: number, max: number): numb
   return value;
 }
 
+/**
+ * Where the Groq key may be. A Vercel project can already hold a GROQ_API_KEY (from an
+ * integration or a shared variable), so a key added as GROQ_API_KEY_2 takes precedence.
+ */
+export const GROQ_KEY_NAMES = "GROQ_API_KEY or GROQ_API_KEY_2";
+
 export function groqSettings() {
   const shared = text("GROQ_MODEL");
   return {
-    apiKey: text("GROQ_API_KEY"),
+    apiKey: text("GROQ_API_KEY_2") ?? text("GROQ_API_KEY"),
     chatModel: text("GROQ_CHAT_MODEL") ?? shared ?? DEFAULT_GROQ_MODEL,
     checkerModel: text("GROQ_CHECKER_MODEL") ?? shared ?? DEFAULT_GROQ_MODEL,
     timeoutMs: integer("GROQ_TIMEOUT_MS", 60_000, 1_000, 600_000),
@@ -48,6 +54,19 @@ function collectionName(name: string, fallback: string): string {
  */
 export function isHosted(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_VERCEL_ENV || process.env.VERCEL);
+}
+
+/** The optional site-wide password (proxy.ts). Without one, the site is public. */
+export function sitePassword(): string | undefined {
+  return text("SITE_PASSWORD");
+}
+
+/**
+ * A public deployment (on Vercel, no SITE_PASSWORD) keeps each browser's History to
+ * itself. Locally there is one user, and a password-protected team demo shares it.
+ */
+export function historyPerVisitor(): boolean {
+  return isHosted() && !sitePassword();
 }
 
 /** Where uploaded documents and imported contexts are stored (collection = Pinecone namespace). */

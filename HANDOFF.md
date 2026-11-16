@@ -69,6 +69,14 @@ Updated 2026-11-01. The project was rebuilt into the "AI Chatbot & RAG Hallucina
 - The Next.js dev badge moved to the bottom right so it doesn't cover the seal.
 - Verified: 83 tests (15 new), typecheck, build, and in the browser at 1280x800 and phone width: a real Groq reading via **Check Groq now**, a stubbed Pinecone reading, open/close, Escape, and scroll reset. Not verified: a real Pinecone index, or the panel on Vercel.
 
+## Follow-up, 2026-11-16: public site and GROQ_API_KEY_2
+
+- `SITE_PASSWORD` is now optional on Vercel too: without it the site is public, for a portfolio. `proxy.ts` no longer returns 503 when it is missing.
+- On a public deployment (Vercel, no password) the proxy gives each browser an anonymous `source_sync_visitor` cookie (a UUID, HttpOnly, SameSite=Lax, Secure over HTTPS, one year) and passes it to the same request. The History routes scope the store to `history/visitors/<id>/` (`historyStoreFor` in `lib/history.ts`), so visitors never see or delete each other's items. Without a valid cookie they return 400 `HISTORY_NEEDS_COOKIES`, never the shared store. Behind a password, and locally, History is shared as before. The History header says where items are kept.
+- The Groq key is read from `GROQ_API_KEY_2`, then `GROQ_API_KEY` (Vercel reported `GROQ_API_KEY` as taken for the user's project).
+- A public site shares the Groq and Pinecone free allowances among all visitors; DEPLOY.md explains this. No per-visitor rate limit was added.
+- Verified: 89 tests (6 new: proxy cookie on public/local/password, cookie parsing, per-visitor Blob isolation, shared History behind a password, key precedence), typecheck, build, and local History unchanged in the browser. Not verified on a real Vercel deployment.
+
 ## Known limitations
 
 - **Healthcare Mode** still relies on LLM judgments. The literal-match flag made the gate effective in testing, but the flag and verdicts can still be wrong, so treat results as an audit aid, not clinical validation.

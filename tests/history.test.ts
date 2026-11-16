@@ -197,7 +197,7 @@ describe("history API routes", () => {
     const read = await GET(new Request(`http://localhost/api/history/${ID_A}`), context(ID_A));
     assert.deepEqual(await read.json(), entry);
 
-    const list = (await (await LIST()).json()) as HistoryListResponse;
+    const list = (await (await LIST(new Request("http://localhost/api/history"))).json()) as HistoryListResponse;
     assert.deepEqual(list.entries.map((item) => item.id), [ID_A]);
 
     const deleted = await DELETE(new Request(`http://localhost/api/history/${ID_A}`, { method: "DELETE" }), context(ID_A));
