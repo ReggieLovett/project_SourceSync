@@ -159,7 +159,18 @@ export async function pineconeDelete(
   open: OpenNamespace, indexName: string, namespace: string, where: VectorWhere, signal?: AbortSignal,
 ): Promise<void> {
   const documents = await call(indexName, () => open(namespace), signal);
-  await call(indexName, () => documents.delete({ filter: pineconeFilter(where) }), signal);
+  try {
+    await call(indexName, () => documents.delete({ filter: pineconeFilter(where) }), signal);
+  } catch (error) {
+    if (!(error instanceof AppError) || error.code !== "VECTOR_INDEX_NOT_FOUND") throw error;
+    // Pinecone answers 404 when the namespace doesn't exist yet (the first upload into a
+    // new index), and then there is nothing to delete. A search there comes back empty
+    // if the index itself exists, and fails the same way if it doesn't.
+    await call(indexName, () => documents.search({
+      scoreBy: [{ type: "embed", field: PINECONE_TEXT_FIELD, query: "namespace check" }],
+      topK: 1,
+    }), signal);
+  }
 }
 
 /**

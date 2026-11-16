@@ -128,7 +128,7 @@ You can make it private later: add `SITE_PASSWORD` and redeploy.
 | "History on this site is kept per browser, which needs cookies" (`HISTORY_NEEDS_COOKIES`) | The visitor's browser blocks cookies for the site. Allowing them fixes it; everything else works without. |
 | "Vercel has paused this Blob store" (`HISTORY_STORE_SUSPENDED`) | The free Blob limit was reached; it resets after 30 days. |
 | "No Groq API key is set" (`GROQ_NOT_CONFIGURED`) | Add `GROQ_API_KEY` (or `GROQ_API_KEY_2`), then redeploy. |
-| "Groq rejected the API key" (`GROQ_AUTH_FAILED`) | The key is wrong or revoked. If both `GROQ_API_KEY` and `GROQ_API_KEY_2` are set, the app uses `GROQ_API_KEY_2`; check that one. |
+| "Groq rejected the API key in …" (`GROQ_AUTH_FAILED`) | The message names the variable it used. A Groq key starts with `gsk_` and is 56 characters: check for a stray or missing character at either end, or create a new key at console.groq.com/keys. Fix the value, then redeploy (a running deployment keeps the old value). |
 | A batch stops with a timeout | Run fewer items per batch, and use Concurrency 1. |
 | `FUNCTION_PAYLOAD_TOO_LARGE` | The request was over Vercel's 4.5 MB limit. Use a smaller file or batch. |
 

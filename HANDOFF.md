@@ -77,6 +77,13 @@ Updated 2026-11-01. The project was rebuilt into the "AI Chatbot & RAG Hallucina
 - A public site shares the Groq and Pinecone free allowances among all visitors; DEPLOY.md explains this. No per-visitor rate limit was added.
 - Verified: 89 tests (6 new: proxy cookie on public/local/password, cookie parsing, per-visitor Blob isolation, shared History behind a password, key precedence), typecheck, build, and local History unchanged in the browser. Not verified on a real Vercel deployment.
 
+## Follow-up, 2026-11-16: first real Pinecone run
+
+- Created the `source-sync` index with `npm run pinecone:setup` (serverless, AWS us-east-1, `text` embedded with `llama-text-embed-v2`).
+- Fixed: Pinecone answers 404 when deleting from a namespace that doesn't exist yet, so the very first upload into a new index failed with `VECTOR_INDEX_NOT_FOUND` (an upload clears older copies of the document first). `pineconeDelete` now checks with a search: an empty result means the index exists and there was nothing to delete. Searching a missing namespace just returns no matches.
+- Groq auth errors now name the variable used (`GROQ_API_KEY_2` or `GROQ_API_KEY`) and the key format (`gsk_`, 56 characters); a stray character before `gsk_` in `.env.local` caused a rejection.
+- Verified against the real index from local dev: upload of `demo-study.docx` (2 chunks), wait-until-searchable, filtered retrieval (cosine distances about 0.72 and 0.78), a correct grounded answer, and the Limits stats (1 index, 2 records). 90 tests pass.
+
 ## Known limitations
 
 - **Healthcare Mode** still relies on LLM judgments. The literal-match flag made the gate effective in testing, but the flag and verdicts can still be wrong, so treat results as an audit aid, not clinical validation.

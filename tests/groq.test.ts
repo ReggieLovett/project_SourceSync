@@ -109,7 +109,7 @@ describe("Groq client", () => {
     replies.push((_, response) => send(response, 404, { error: { message: "model not found" } }));
     await assert.rejects(text(), failsWith("GROQ_MODEL_UNAVAILABLE"));
     replies.push((_, response) => send(response, 401, { error: { message: "Invalid API Key" } }));
-    await assert.rejects(text(), failsWith("GROQ_AUTH_FAILED"));
+    await assert.rejects(text(), (error: unknown) => failsWith("GROQ_AUTH_FAILED")(error) && /in GROQ_API_KEY\b/.test((error as Error).message));
     replies.push((_, response) => send(response, 200, completion("   ")));
     await assert.rejects(text(), failsWith("GROQ_EMPTY_RESPONSE"));
   });

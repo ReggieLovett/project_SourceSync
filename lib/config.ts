@@ -26,8 +26,11 @@ export const GROQ_KEY_NAMES = "GROQ_API_KEY or GROQ_API_KEY_2";
 
 export function groqSettings() {
   const shared = text("GROQ_MODEL");
+  const apiKeyName = text("GROQ_API_KEY_2") ? "GROQ_API_KEY_2" : text("GROQ_API_KEY") ? "GROQ_API_KEY" : null;
   return {
-    apiKey: text("GROQ_API_KEY_2") ?? text("GROQ_API_KEY"),
+    apiKey: apiKeyName ? text(apiKeyName) : undefined,
+    /** Which variable the key came from, so errors can point at the right one. */
+    apiKeyName,
     chatModel: text("GROQ_CHAT_MODEL") ?? shared ?? DEFAULT_GROQ_MODEL,
     checkerModel: text("GROQ_CHECKER_MODEL") ?? shared ?? DEFAULT_GROQ_MODEL,
     timeoutMs: integer("GROQ_TIMEOUT_MS", 60_000, 1_000, 600_000),

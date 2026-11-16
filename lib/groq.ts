@@ -95,7 +95,7 @@ function upstreamMessage(error: APIError): string {
 export function toAppError(
   error: unknown,
   model: string,
-  { timeoutMs, maxRetries, rateLimitWaitMs }: Pick<Settings, "timeoutMs" | "maxRetries" | "rateLimitWaitMs">,
+  { timeoutMs, maxRetries, rateLimitWaitMs, apiKeyName }: Pick<Settings, "timeoutMs" | "maxRetries" | "rateLimitWaitMs"> & { apiKeyName?: string | null },
 ): AppError {
   if (error instanceof AppError) return error;
   if (error instanceof APIUserAbortError || isAbortError(error)) return cancelledError();
@@ -106,7 +106,7 @@ export function toAppError(
     return new AppError(502, "GROQ_UNREACHABLE", "Could not reach the Groq API. Check your internet connection and try again.");
   }
   if (error instanceof AuthenticationError) {
-    return new AppError(502, "GROQ_AUTH_FAILED", `Groq rejected the API key (${GROQ_KEY_NAMES}). Check it in .env.local or the Vercel project's environment variables, then restart or redeploy.`);
+    return new AppError(502, "GROQ_AUTH_FAILED", `Groq rejected the API key in ${apiKeyName ?? GROQ_KEY_NAMES}. A Groq key starts with "gsk_" and is 56 characters long; check for missing or extra characters (or create a new key at console.groq.com/keys), update it in .env.local or the Vercel project's environment variables, then restart or redeploy.`);
   }
   if (error instanceof PermissionDeniedError) {
     return new AppError(502, "GROQ_PERMISSION_DENIED", `This Groq API key may not use ${model}: ${upstreamMessage(error)}`);

@@ -380,6 +380,25 @@ describe("Pinecone vector store", () => {
     assert.deepEqual(pineconeFilter({ documentId: "x", chunkIndex: 1 }), { documentId: { $eq: "x" }, chunkIndex: { $eq: 1 } });
   });
 
+  it("treats deleting from a namespace that doesn't exist yet as nothing to delete", async () => {
+    const notFound = () => Object.assign(new Error("A call to https://example returned HTTP status 404."), { name: "PineconeNotFoundError" });
+    const searches: object[] = [];
+    const freshIndex: OpenNamespace = async () => ({
+      upsert: async () => ({}),
+      search: async (options) => { searches.push(options); return { matches: [] }; },
+      delete: async () => { throw notFound(); },
+    });
+    await pineconeDelete(freshIndex, "source-sync", "uploaded_documents", { documentId: "doc_aaaaaaaaaaaaaaaa" });
+    assert.equal(searches.length, 1, "checked that the index exists");
+
+    const missingIndex: OpenNamespace = async () => ({
+      upsert: async () => ({}),
+      search: async () => { throw notFound(); },
+      delete: async () => { throw notFound(); },
+    });
+    await rejectsWith(pineconeDelete(missingIndex, "source-sync", "uploaded_documents", { documentId: "x" }), 503, "VECTOR_INDEX_NOT_FOUND");
+  });
+
   it("waits until new chunks are searchable, and gives up with a clear message", async () => {
     const slow = fakePinecone({ visibleAfterSearches: 2 });
     await pineconeUpsert(slow.open, "source-sync", "uploaded_documents", records.slice(0, 1));
